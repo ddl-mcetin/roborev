@@ -701,8 +701,8 @@ func renderMarkdownLines(text string, wrapWidth, maxWidth int, glamourStyle gans
 	if err != nil {
 		return sanitizeLines(wrapText(text, wrapWidth))
 	}
-	out, err := r.Render(text)
-	if err != nil {
+	out, ok := safeRenderMarkdown(r.Render, text)
+	if !ok {
 		return sanitizeLines(wrapText(text, wrapWidth))
 	}
 	noColor := colorProfile == termenv.Ascii
@@ -747,4 +747,22 @@ func (c *markdownCache) getPromptLines(text string, wrapWidth, maxWidth int, rev
 	c.promptWidth = maxWidth
 	c.promptText = text
 	return c.promptLines
+}
+
+// safeRenderMarkdown runs glamour rendering and recovers from panics in the
+// markdown and ANSI rendering stack. A review body with malformed escape
+// sequences (seen in CodeRabbit output) can panic deep inside glamour; without
+// this guard the panic crashes the whole TUI. On an error or panic it reports
+// ok=false so the caller falls back to plain wrapped text.
+func safeRenderMarkdown(render func(string) (string, error), text string) (out string, ok bool) {
+	defer func() {
+		if recover() != nil {
+			out, ok = "", false
+		}
+	}()
+	rendered, err := render(text)
+	if err != nil {
+		return "", false
+	}
+	return rendered, true
 }

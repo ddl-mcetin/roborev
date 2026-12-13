@@ -1616,6 +1616,17 @@ func (wp *WorkerPool) processJob(workerID string, job *storage.ReviewJob) {
 		return
 	}
 
+	// Review-only agents (CodeRabbit) ignore the prompt, so they cannot run
+	// task, fix, compact, or insights jobs. Refuse instead of producing a
+	// repository review, and fail over to a backup agent if one is configured.
+	if agent.IsReviewOnly(baseAgent) && !job.IsReviewJob() {
+		wp.failoverOrFailNonRetryableAgentContext(ctx,
+			workerID, job, baseAgent.Name(),
+			fmt.Sprintf("agent %s only supports code reviews, not %s jobs", baseAgent.Name(), job.JobType),
+		)
+		return
+	}
+
 	// Use reasoning level from job (defaults to thorough for legacy rows)
 	// Normalize legacy mixed-case/whitespace values (e.g., "FAST", "High") before parsing
 	reasoning := strings.ToLower(strings.TrimSpace(job.Reasoning))

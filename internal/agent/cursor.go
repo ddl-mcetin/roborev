@@ -83,7 +83,7 @@ func (a *CursorAgent) commandLine(agenticMode bool) string {
 
 func (a *CursorAgent) buildArgs(agenticMode bool) []string {
 	// -p enables non-interactive print mode (like Claude Code's -p flag)
-	args := []string{"-p", "--output-format", "stream-json"}
+	args := []string{"-p", "--output-format", "stream-json", "--trust"}
 
 	// Default to "auto" which lets the agent CLI pick a model based on the task
 	model := a.Model

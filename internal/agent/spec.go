@@ -212,6 +212,13 @@ var allAgentSpecs = []agentSpec{
 		},
 	},
 	{
+		// CodeRabbit reviews the repository's git state and ignores roborev's
+		// prompt, so it has no FallbackRank: it runs only when chosen.
+		Name:           "coderabbit",
+		DefaultCommand: "coderabbit",
+		Aliases:        []string{"cr"},
+	},
+	{
 		Name:           defaultACPName,
 		DefaultCommand: defaultACPCommand,
 	},

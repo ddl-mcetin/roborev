@@ -26,6 +26,8 @@ var canonicalByName = map[string]string{
 	"muse":        "muse",
 	"grok":        "grok",
 	"grok-build":  "grok",
+	"coderabbit":  "coderabbit",
+	"cr":          "coderabbit",
 	"acp":         "acp",
 	"test":        "test",
 }

@@ -22,6 +22,7 @@ func TestCursorBuildArgs_Table(t *testing.T) {
 			wantArgs: []string{
 				"-p",
 				"--output-format", "stream-json",
+				"--trust",
 				"--model", "auto",
 				"--mode", "plan",
 			},
@@ -31,6 +32,7 @@ func TestCursorBuildArgs_Table(t *testing.T) {
 			name:    "Agentic Mode",
 			agentic: true,
 			wantArgs: []string{
+				"--trust",
 				"--force",
 			},
 			excludeArgs: []string{"--mode", "plan"},

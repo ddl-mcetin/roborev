@@ -171,6 +171,21 @@ func SupportsSessionResume(name string) bool {
 	return ok
 }
 
+// ReviewOnlyAgent marks agents that can only review a repository's git changes
+// and cannot run prompt-driven jobs (task, fix, compact, insights). They ignore
+// the constructed prompt, so they stay out of automatic selection and the
+// worker refuses them for non-review jobs.
+type ReviewOnlyAgent interface {
+	Agent
+	ReviewOnly() bool
+}
+
+// IsReviewOnly reports whether the agent only supports code-review jobs.
+func IsReviewOnly(a Agent) bool {
+	ro, ok := a.(ReviewOnlyAgent)
+	return ok && ro.ReviewOnly()
+}
+
 // Registry holds available agents
 var (
 	registryMu sync.RWMutex
@@ -345,8 +360,15 @@ func GetAvailable(preferred string, backups ...string) (Agent, error) {
 	// Iterate a snapshot: IsAvailable takes registryMu itself, and a
 	// recursive RLock deadlocks once a Register call is waiting.
 	var available []string
+	// Review-only agents are never picked here; they run only when requested.
 	for _, name := range Available() {
-		if name != "test" && IsAvailable(name) {
+		if name == "test" {
+			continue
+		}
+		if a, err := Get(name); err == nil && IsReviewOnly(a) {
+			continue
+		}
+		if IsAvailable(name) {
 			available = append(available, name)
 		}
 	}

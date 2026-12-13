@@ -29,6 +29,13 @@ func TestAgentSpecsFallbackOrder(t *testing.T) {
 
 	assert.Equal(t, []string{"codex", "claude-code", "gemini", "copilot", "opencode", "cursor", "kiro", "kilo", "droid", "pi", "grok", "muse", "omp"}, fallbackAgentOrder)
 	assert.Equal(t, fallbackAgentOrder, installHintAgentNames())
+
+	// Review-only agents are selectable but stay out of the fallback chain.
+	assert.NotContains(t, fallbackAgentOrder, "coderabbit")
+	a, err := Get("cr")
+	require.NoError(t, err)
+	assert.Equal(t, "coderabbit", a.Name())
+	assert.True(t, IsReviewOnly(a))
 }
 
 func TestBuildFallbackAgentOrderValidatesMetadata(t *testing.T) {
