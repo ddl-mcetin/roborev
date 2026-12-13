@@ -139,6 +139,7 @@ func TestCodeRabbitDocumentMapsFindings(t *testing.T) {
 	first := doc.Findings[0]
 	assert.Equal("medium", first.Severity)
 	assert.Equal(structuredreview.KindDefect, first.Kind)
+	assert.InDelta(0.5, first.Confidence, 0, "CodeRabbit states no confidence; use the neutral value")
 	assert.Equal("m.py", first.File)
 	assert.Equal(2, first.StartLine)
 	assert.Contains(first.Problem, "returns 1 instead of 5")

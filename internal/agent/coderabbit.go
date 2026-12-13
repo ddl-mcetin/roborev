@@ -194,6 +194,11 @@ func codeRabbitDocument(output []byte) (structuredreview.Document, error) {
 	return doc, nil
 }
 
+// codeRabbitUnstatedConfidence stands in for the confidence CodeRabbit does not
+// report. It matches the value synthesis uses when no source states one; zero
+// would mean "certainly not a real problem".
+const codeRabbitUnstatedConfidence = 0.5
+
 // codeRabbitFinding maps one finding event. CodeRabbit's severities are
 // critical, major, minor, trivial, and info; trivial and info findings are
 // improvements, and trivial ones are nits.
@@ -212,14 +217,15 @@ func codeRabbitFinding(event codeRabbitEvent) structuredreview.Finding {
 		problem = strings.TrimSpace(event.Title)
 	}
 	return structuredreview.Finding{
-		Severity:  severity,
-		Kind:      kind,
-		Nit:       strings.EqualFold(event.Severity, "trivial"),
-		Problem:   problem,
-		Fix:       codeRabbitFix(event),
-		File:      event.FileName,
-		StartLine: event.StartLine,
-		EndLine:   event.EndLine,
+		Severity:   severity,
+		Kind:       kind,
+		Confidence: codeRabbitUnstatedConfidence,
+		Nit:        strings.EqualFold(event.Severity, "trivial"),
+		Problem:    problem,
+		Fix:        codeRabbitFix(event),
+		File:       event.FileName,
+		StartLine:  event.StartLine,
+		EndLine:    event.EndLine,
 	}
 }
 
