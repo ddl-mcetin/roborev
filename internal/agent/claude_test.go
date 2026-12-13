@@ -614,6 +614,89 @@ func TestClaudeUntrustedCheckoutSkipsProjectConfig(t *testing.T) {
 	}
 }
 
+// settingSourcesValue returns the value following --setting-sources, if present.
+func settingSourcesValue(t *testing.T, args []string) (string, bool) {
+	t.Helper()
+	idx := slices.Index(args, claudeSettingSourcesFlag)
+	if idx == -1 || idx+1 >= len(args) {
+		return "", false
+	}
+	return args[idx+1], true
+}
+
+func TestClaudeSettingSourcesFlagSupport(t *testing.T) {
+	assert := assert.New(t)
+
+	supported := writeTempCommand(t, "#!/bin/sh\necho \"usage "+claudeSettingSourcesFlag+" <sources>\"; exit 0\n")
+	assert.True(claudeSupportsSettingSourcesFlag(t.Context(), supported),
+		"expected setting-sources support when --help advertises the flag")
+
+	unsupported := writeTempCommand(t, "#!/bin/sh\necho \"usage\"; exit 0\n")
+	assert.False(claudeSupportsSettingSourcesFlag(t.Context(), unsupported),
+		"expected no support when --help omits the flag")
+}
+
+func TestClaudeReviewPassesSettingSources(t *testing.T) {
+	assert := assert.New(t)
+
+	mock := mockAgentCLI(t, MockCLIOpts{
+		CaptureArgs: true,
+		HelpOutput:  "usage " + claudeSettingSourcesFlag + " <sources>",
+		StdoutLines: []string{`{"type":"result","result":"ok"}`},
+	})
+
+	a := NewClaudeAgent(mock.CmdPath).WithModel("sonnet").(*ClaudeAgent)
+	_, err := a.Review(t.Context(), t.TempDir(), "deadbeef", "prompt", nil)
+	require.NoError(t, err)
+
+	args := readMockArgs(t, mock.ArgsFile)
+	val, ok := settingSourcesValue(t, args)
+	require.True(t, ok, "expected --setting-sources in args: %v", args)
+	assert.Equal(claudeReviewSettingSources, val)
+	// The user source (and its hooks, e.g. a blocking Stop hook) must be
+	// excluded so the headless review cannot be wedged into a loop.
+	assert.NotContains(val, "user")
+}
+
+func TestClaudeReviewOmitsSettingSourcesWhenUnsupported(t *testing.T) {
+	mock := mockAgentCLI(t, MockCLIOpts{
+		CaptureArgs: true,
+		HelpOutput:  "usage", // older claude: no --setting-sources advertised
+		StdoutLines: []string{`{"type":"result","result":"ok"}`},
+	})
+
+	a := NewClaudeAgent(mock.CmdPath).WithModel("sonnet").(*ClaudeAgent)
+	_, err := a.Review(t.Context(), t.TempDir(), "deadbeef", "prompt", nil)
+	require.NoError(t, err)
+
+	args := readMockArgs(t, mock.ArgsFile)
+	assertNotContainsArg(t, args, claudeSettingSourcesFlag)
+}
+
+func TestClaudeClassifyPassesSettingSources(t *testing.T) {
+	mock := mockAgentCLI(t, MockCLIOpts{
+		CaptureArgs: true,
+		HelpOutput:  "usage --tools " + claudeSettingSourcesFlag + " <sources>",
+		StdoutLines: []string{`{"type":"result","result":"{\"design_review\":true,\"reason\":\"x\"}"}`},
+	})
+
+	a := NewClaudeAgent(mock.CmdPath).WithModel("sonnet").(*ClaudeAgent)
+	_, err := a.ClassifyWithSchema(
+		t.Context(), t.TempDir(), "HEAD", "prompt", []byte(`{"type":"object"}`), nil,
+	)
+	require.NoError(t, err)
+
+	args := readMockArgs(t, mock.ArgsFile)
+	val, ok := settingSourcesValue(t, args)
+	require.True(t, ok, "expected --setting-sources in classify args: %v", args)
+	require.Equal(t, claudeReviewSettingSources, val)
+}
+
+func TestClaudeCommandLineIncludesSettingSources(t *testing.T) {
+	a := NewClaudeAgent("claude").WithModel("sonnet").(*ClaudeAgent)
+	assert.Contains(t, a.CommandLine(), claudeSettingSourcesFlag+" "+claudeReviewSettingSources)
+}
+
 func TestParseStreamJSON(t *testing.T) {
 	tests := []struct {
 		name           string

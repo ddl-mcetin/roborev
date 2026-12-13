@@ -35,8 +35,16 @@ type ClaudeAgent struct {
 }
 
 const (
-	claudeDangerousFlag = "--dangerously-skip-permissions"
-	claudeEffortFlag    = "--effort"
+	claudeDangerousFlag      = "--dangerously-skip-permissions"
+	claudeEffortFlag         = "--effort"
+	claudeSettingSourcesFlag = "--setting-sources"
+
+	// claudeReviewSettingSources leaves out the user source so the operator's
+	// global ~/.claude/settings.json hooks never run inside a headless review.
+	// A user Stop hook that returns decision "block" (for example one that asks
+	// Claude to call AskUserQuestion) would otherwise loop forever under -p,
+	// with nobody to answer. Project and local settings still apply.
+	claudeReviewSettingSources = "project,local"
 )
 
 var (
@@ -44,6 +52,8 @@ var (
 	claudeEffortSupport    capabilityCache
 	claudeToolsSupport     capabilityCache
 	claudeBareSupport      capabilityCache
+
+	claudeSettingSourcesSupport capabilityCache
 )
 
 // NewClaudeAgent creates a new Claude Code agent
@@ -126,6 +136,8 @@ func (a *ClaudeAgent) PlanningCommandLine() string {
 
 func (a *ClaudeAgent) commandLine(agenticMode bool) string {
 	args := a.buildArgs(agenticMode, true)
+	// Shown for transparency; Review re-checks binary support before exec.
+	args = append(args, claudeSettingSourcesFlag, claudeReviewSettingSources)
 	return a.Command + " " + strings.Join(args, " ")
 }
 
@@ -270,6 +282,17 @@ func withUntrustedCheckoutArgs(ctx context.Context, args []string) []string {
 	return append(args, claudeUntrustedCheckoutArgs...)
 }
 
+// withReviewSettingSources limits a trusted review to project and local
+// settings (see claudeReviewSettingSources). Untrusted checkouts already pick
+// their sources in withUntrustedCheckoutArgs. Claude versions without
+// --setting-sources run unscoped.
+func (a *ClaudeAgent) withReviewSettingSources(ctx context.Context, args []string) []string {
+	if untrustedCheckout(ctx) || !claudeSupportsSettingSourcesFlag(ctx, a.Command) {
+		return args
+	}
+	return append(args, claudeSettingSourcesFlag, claudeReviewSettingSources)
+}
+
 func (a *ClaudeAgent) buildPlanningArgs(includeEffort bool) []string {
 	args := a.buildArgs(false, includeEffort)
 	// Override any configured default permission mode.
@@ -290,6 +313,21 @@ func claudeSupportsDangerousFlag(ctx context.Context, command string) (bool, err
 	}
 	claudeDangerousSupport.Store(cacheKey, supported)
 	return supported, nil
+}
+
+// claudeSupportsSettingSourcesFlag reports whether the installed claude binary
+// recognizes --setting-sources.
+func claudeSupportsSettingSourcesFlag(ctx context.Context, command string) bool {
+	cacheKey := capabilityCacheKey(command)
+	if cached, ok := claudeSettingSourcesSupport.Load(cacheKey); ok {
+		return cached.(bool)
+	}
+	cmd := exec.CommandContext(ctx, command, "--help")
+	configureCapabilityProbe(ctx, cmd)
+	output, _ := cmd.CombinedOutput()
+	supported := strings.Contains(string(output), claudeSettingSourcesFlag)
+	claudeSettingSourcesSupport.Store(cacheKey, supported)
+	return supported
 }
 
 func claudeSupportsEffortFlag(ctx context.Context, command string) bool {
@@ -375,6 +413,7 @@ func (a *ClaudeAgent) Review(ctx context.Context, repoPath, commitSHA, prompt st
 		args = a.buildPlanningArgs(includeEffort)
 	}
 	args = withUntrustedCheckoutArgs(ctx, args)
+	args = a.withReviewSettingSources(ctx, args)
 
 	cmd := exec.CommandContext(ctx, a.Command, args...)
 	cmd.Dir = repoPath
@@ -833,6 +872,7 @@ func (a *ClaudeAgent) classifyWithSchema(ctx context.Context, repoPath, gitRef, 
 		args = append(args, "--bare", "--strict-mcp-config", "--mcp-config", `{ "mcpServers": {} }`, "--no-session-persistence")
 	} else {
 		args = withUntrustedCheckoutArgs(ctx, args)
+		args = a.withReviewSettingSources(ctx, args)
 	}
 	cmd := exec.CommandContext(ctx, a.Command, args...)
 	cmd.Dir = repoPath
@@ -908,6 +948,7 @@ func (a *ClaudeAgent) ReviewWithSchema(
 		args = a.buildPlanningArgs(includeEffort)
 	}
 	args = withUntrustedCheckoutArgs(ctx, args)
+	args = a.withReviewSettingSources(ctx, args)
 	args = append(args, "--json-schema", string(schema))
 
 	cmd := exec.CommandContext(ctx, a.Command, args...)
