@@ -4557,6 +4557,8 @@ components:
         request_id:
           format: uuid
           type: string
+        second_opinion:
+          type: boolean
       required:
         - job_id
       type: object

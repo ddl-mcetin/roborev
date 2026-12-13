@@ -366,6 +366,9 @@ type RerunJobRequest struct {
 	JobID     int64      `json:"job_id"`
 	RequestID *uuid.UUID `json:"request_id,omitempty"`
 	Agent     string     `json:"agent,omitempty"`
+	// SecondOpinion keeps a finished review and combines it with a new review
+	// by Agent through a panel synthesis, instead of replacing it.
+	SecondOpinion bool `json:"second_opinion,omitempty"`
 }
 
 // AddCommentRequest is the JSON body for POST /api/comment.

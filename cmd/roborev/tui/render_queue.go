@@ -174,7 +174,10 @@ func (m model) renderRerunAgentView() string {
 		b.WriteString("\x1b[K\n")
 	}
 	b.WriteString(helprender.RenderHelpTable(convertAndReflowHelpRows([][]helplayout.HelpItem{{
-		{Key: "Up/Down", Description: "navigate"}, {Key: "Enter", Description: "rerun"}, {Key: "Esc", Description: "cancel"},
+		{Key: "Up/Down", Description: "navigate"},
+		{Key: "Enter", Description: "rerun"},
+		{Key: "c", Description: "second opinion"},
+		{Key: "Esc", Description: "cancel"},
 	}}, m.width), helpTableStyles))
 	b.WriteString("\x1b[K\x1b[J")
 	return b.String()

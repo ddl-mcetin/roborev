@@ -8,4 +8,5 @@ export interface RerunJobRequest {
   agent?: string;
   job_id: number;
   request_id?: string;
+  second_opinion?: boolean;
 }

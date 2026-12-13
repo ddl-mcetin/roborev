@@ -300,13 +300,17 @@ func (m model) handleRerunAgentPickerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case "enter":
-		return m.submitRerunAgentChoice()
+		return m.submitRerunAgentChoice(false)
+	case "c":
+		return m.submitRerunAgentChoice(true)
 	default:
 		return m, nil
 	}
 }
 
-func (m model) submitRerunAgentChoice() (tea.Model, tea.Cmd) {
+// submitRerunAgentChoice reruns the job with the selected agent, or with
+// secondOpinion keeps its review and combines it with the new agent's.
+func (m model) submitRerunAgentChoice(secondOpinion bool) (tea.Model, tea.Cmd) {
 	if m.rerunAgentSelected < 0 || m.rerunAgentSelected >= len(m.rerunAgentOptions) {
 		m.closeRerunAgentPicker()
 		return m, nil
@@ -325,6 +329,13 @@ func (m model) submitRerunAgentChoice() (tea.Model, tea.Cmd) {
 	}
 	selectedAgent := m.rerunAgentOptions[m.rerunAgentSelected]
 	m.closeRerunAgentPicker()
+	if secondOpinion {
+		if job.Status != storage.JobStatusDone {
+			m.setWarningFlash("A second opinion needs a finished review", 4*time.Second, viewQueue)
+			return m, nil
+		}
+		return m, m.startSecondOpinion(job, selectedAgent)
+	}
 	cmd := m.startRerun(job, selectedAgent)
 	return m, cmd
 }

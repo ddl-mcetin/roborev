@@ -233,12 +233,31 @@ func (m *model) startRerun(job *storage.ReviewJob, selectedAgent string) tea.Cmd
 	return m.rerunJob(snap)
 }
 
+// startSecondOpinion asks the daemon to keep job's review and combine it with
+// a new review by selectedAgent. The daemon answers with a new panel run, as
+// for a panel rerun, so the original row is left unchanged.
+func (m *model) startSecondOpinion(job *storage.ReviewJob, selectedAgent string) tea.Cmd {
+	snap := rerunSnapshot{
+		jobID: job.ID, agent: selectedAgent, oldAgent: job.Agent,
+		oldStatus: job.Status, oldStartedAt: job.StartedAt,
+		oldFinishedAt: job.FinishedAt, oldError: job.Error,
+		oldClosed: job.Closed, oldVerdict: job.Verdict,
+		spawnsNewRun: true, secondOpinion: true,
+	}
+	m.markPanelRerunInFlight(job.ID)
+	return m.rerunJob(snap)
+}
+
 // rerunJob sends a rerun request to the server for failed/canceled jobs.
 func (m model) rerunJob(snap rerunSnapshot) tea.Cmd {
 	return func() tea.Msg {
 		body := &daemonclient.RerunJobRequest{JobID: snap.jobID}
 		if snap.agent != "" {
 			body.Agent = &snap.agent
+		}
+		if snap.secondOpinion {
+			secondOpinion := true
+			body.SecondOpinion = &secondOpinion
 		}
 		resp, err := m.api.RerunJobWithResponse(
 			m.apiContext(),
@@ -292,6 +311,9 @@ type rerunSnapshot struct {
 	// exists to get right. See that handler and m.jobAttemptGen's contract
 	// clause 2 (tui.go).
 	spawnsNewRun bool
+	// secondOpinion keeps the job's review and combines it with the new
+	// agent's review instead of replacing it.
+	secondOpinion bool
 }
 
 func (m model) submitComment(jobID int64, text string) tea.Cmd {

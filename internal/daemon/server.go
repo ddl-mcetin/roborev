@@ -2914,6 +2914,10 @@ func (s *Server) humaRerunJob(
 		return nil, huma.Error400BadRequest("rebuttal jobs cannot be rerun; submit a new rebuttal on the original review")
 	}
 
+	if input.Body.SecondOpinion {
+		return s.secondOpinion(ctx, job, selectedAgent)
+	}
+
 	// Rerunning a panel synthesis parent spawns a brand-new panel run (fresh
 	// members + a re-blocked synthesis) rather than re-queueing the parent in
 	// place, so the new run gets fresh member reviews to synthesize.

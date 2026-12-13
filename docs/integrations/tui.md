@@ -78,6 +78,13 @@ instead of the original request's explicit overrides. The job keeps the original
 request for reference. The rerun reuses the job and replaces its previous
 review.
 
+To keep a finished review instead, press `c` in the picker for a second opinion.
+The chosen agent reviews the same change, and the two reviews become members of
+a new panel whose synthesis lists every finding either reviewer reported, merged
+where they overlap. A review-only agent such as CodeRabbit can give the second
+opinion, but the synthesis runs on the configured synthesis agent or on the
+original reviewer.
+
 Panel reviews appear as one synthesis parent row by default. The parent row
 shows live progress while member reviewers run and a compact member summary
 after completion. Expand the row to inspect individual member jobs. Close,
